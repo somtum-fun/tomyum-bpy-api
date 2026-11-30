@@ -48,6 +48,9 @@ internal sealed class ApiOptions
     /// <summary>Its path there; empty turns it off.</summary>
     public string WebsitePrefix { get; set; } = "/bpy-api/v1";
 
+    /// <summary>The deepest page any list goes to: past it, a page costs a scan of most of a table.</summary>
+    public const long MaxOffset = 10_000;
+
     /// <summary>Most players /search_players lists (bancho.py has no limit).</summary>
     public int SearchLimit { get; set; } = 1000;
 

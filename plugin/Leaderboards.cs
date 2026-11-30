@@ -29,7 +29,7 @@ internal static class Leaderboards
         var sort = args.Literal("sort", "pp", "tscore", "rscore", "pp", "acc", "plays", "playtime");
         var mode = args.Int("mode", 0, 0, 11) ?? 0;
         var limit = args.Int("limit", 50, 1, 100) ?? 50;
-        var offset = Math.Max(0, args.Int("offset", 0) ?? 0);
+        var offset = Math.Clamp(args.Int("offset", 0) ?? 0, 0, ApiOptions.MaxOffset);
         var country = args.Str("country", minLength: 2, maxLength: 2);
         if (args.HasErrors)
             return args.ErrorResponse();

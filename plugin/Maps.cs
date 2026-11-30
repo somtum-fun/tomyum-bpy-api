@@ -211,7 +211,7 @@ internal static class Maps
         var creator = args.Str("creator", string.Empty) ?? string.Empty;
         var artist = args.Str("artist", string.Empty) ?? string.Empty;
         var limit = args.Int("limit", 25, 1, 100) ?? 25;
-        var offset = args.Int("offset", 0, 0) ?? 0;
+        var offset = Math.Min(args.Int("offset", 0, 0) ?? 0, ApiOptions.MaxOffset);
         var sort = args.Str("sort", "last_update_desc") ?? "last_update_desc";
         if (args.HasErrors)
             return args.ErrorResponse();

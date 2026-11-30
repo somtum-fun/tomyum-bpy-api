@@ -333,7 +333,7 @@ internal static class Players
     public static async Task<PluginHttpResponse> RecentAsync(Api api, PluginHttpRequest request, CancellationToken cancellationToken)
     {
         var args = new QueryArgs(request.Query);
-        var offset = Math.Max(0, args.Int("offset", 0) ?? 0);
+        var offset = Math.Clamp(args.Int("offset", 0) ?? 0, 0, ApiOptions.MaxOffset);
         var limit = args.Int("limit", 25, 1, 100) ?? 25;
         if (args.HasErrors)
             return args.ErrorResponse();
@@ -557,7 +557,7 @@ internal static class Players
     {
         var args = new QueryArgs(request.Query);
         var limit = args.Int("limit", 50, 1, 100) ?? 50;
-        var offset = Math.Max(0, args.Int("offset", 0) ?? 0);
+        var offset = Math.Clamp(args.Int("offset", 0) ?? 0, 0, ApiOptions.MaxOffset);
         var priv = args.Int("priv", null, 0, int.MaxValue);
         var restricted = args.BoolOrNull("restricted");
         var search = args.Str("q", maxLength: 32);

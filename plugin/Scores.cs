@@ -303,7 +303,7 @@ internal static class Scores
     public static async Task<PluginHttpResponse> RecentAsync(Api api, PluginHttpRequest request, CancellationToken cancellationToken)
     {
         var args = new QueryArgs(request.Query);
-        var offset = Math.Max(0, args.Int("offset", 0) ?? 0);
+        var offset = Math.Clamp(args.Int("offset", 0) ?? 0, 0, ApiOptions.MaxOffset);
         var limit = args.Int("limit", 25, 1, 100) ?? 25;
         if (args.HasErrors)
             return args.ErrorResponse();
@@ -331,7 +331,7 @@ internal static class Scores
     public static async Task<PluginHttpResponse> TopStdAsync(Api api, PluginHttpRequest request, CancellationToken cancellationToken)
     {
         var args = new QueryArgs(request.Query);
-        var offset = Math.Max(0, args.Int("offset", 0) ?? 0);
+        var offset = Math.Clamp(args.Int("offset", 0) ?? 0, 0, ApiOptions.MaxOffset);
         var limit = args.Int("limit", 25, 1, 100) ?? 25;
         if (args.HasErrors)
             return args.ErrorResponse();
@@ -366,7 +366,7 @@ internal static class Scores
         var args = new QueryArgs(request.Query);
         var mode = args.RequiredInt("mode", 0, 11);
         var limit = args.Int("limit", 10, 1, 100) ?? 10;
-        var offset = args.Int("offset", 0, 0) ?? 0;
+        var offset = Math.Min(args.Int("offset", 0, 0) ?? 0, ApiOptions.MaxOffset);
         var country = args.Str("country", minLength: 2, maxLength: 2);
         if (args.HasErrors)
             return args.ErrorResponse();
