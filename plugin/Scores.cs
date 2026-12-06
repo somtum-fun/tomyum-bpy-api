@@ -134,15 +134,17 @@ internal static class Scores
     /// For a "first" place: no other visible player has a better play on the map in the mode (by score
     /// in vanilla, by pp in Relax/Autopilot, the way each leaderboard is ordered).
     /// </summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTimeOffset Until, PluginHttpResponse Response)> TopPlayCache = new(StringComparer.Ordinal);
+
     private static string NobodyBetter(Api api, long mode)
     {
         var sql = api.Sql;
         return GameModes.IsVanilla(mode)
             ? $"NOT EXISTS (SELECT 1 FROM {sql.O}.scores x JOIN {sql.O}.phpbb_users xu ON xu.user_id = x.user_id"
-              + " WHERE x.beatmap_id = sc.beatmap_id AND x.ruleset_id = sc.mode AND x.user_id <> sc.userid AND x.passed = 1"
+              + " WHERE x.beatmap_id = sc.beatmap_id AND x.ruleset_id = sc.mode AND x.user_id <> sc.userid AND x.passed = 1 AND x.preserve = 1 AND x.ranked = 1"
               + $" AND {Sql.Visible("xu")} AND NOT {Sql.RelaxPlay("x")} AND x.total_score > sc.sort_score)"
             : $"NOT EXISTS (SELECT 1 FROM {sql.T}.scores x JOIN {sql.O}.phpbb_users xu ON xu.user_id = x.UserId"
-              + " WHERE x.BeatmapMd5 = sc.map_md5 AND x.Mode = sc.mode AND x.Status = 2 AND x.UserId <> sc.userid"
+              + " WHERE x.BeatmapMd5 = sc.map_md5 AND x.Mode = sc.mode AND x.Status = 2 AND x.HeldAt IS NULL AND NOT x.OffBoard AND x.UserId <> sc.userid"
               + $" AND {Sql.Visible("xu")} AND IF(x.PpHeld, 0, x.Pp) > sc.pp)";
     }
 
@@ -373,6 +375,11 @@ internal static class Scores
         if (GameModes.IsUnused(mode))
             return Respond.Status(400, "Invalid gamemode.");
 
+        var cacheKey = $"{mode}:{country?.ToUpperInvariant()}:{limit}:{offset}";
+        var now = DateTimeOffset.UtcNow;
+        if (TopPlayCache.TryGetValue(cacheKey, out var cached) && cached.Until > now)
+            return cached.Response;
+
         var sql = api.Sql;
         var parameters = new Dictionary<string, object?> { ["@mode"] = mode };
         var where = "sc.mode = @mode AND sc.status = 2 AND sc.map_status IN (2, 3)";
@@ -400,11 +407,15 @@ internal static class Scores
             pageParameters,
             cancellationToken).ConfigureAwait(false);
 
-        return Respond.Success(new JObj
+        var response = Respond.Success(new JObj
         {
             { "total", total },
             { "top_plays", rows.Select(r => r.Pick(TopPlayKeys)).ToList() },
         });
+        if (TopPlayCache.Count > 512)
+            TopPlayCache.Clear();
+        TopPlayCache[cacheKey] = (now.AddSeconds(30), response);
+        return response;
     }
 
     /// <summary>GET /get_total_scores: every score kept: the website's (vanilla, and lazer Relax/Autopilot) and TomYum's stable Relax/Autopilot plays.</summary>

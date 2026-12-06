@@ -125,7 +125,7 @@ internal sealed class Sql
     /// </summary>
     public string BetterPlay(string s) =>
         $" LEFT JOIN LATERAL (SELECT 1 AS better FROM {O}.scores o WHERE o.beatmap_id = {s}.beatmap_id AND o.user_id = {s}.user_id"
-        + $" AND o.ruleset_id = {s}.ruleset_id AND o.passed = 1 AND o.id <> {s}.id AND NOT {RelaxPlay("o")}"
+        + $" AND o.ruleset_id = {s}.ruleset_id AND o.passed = 1 AND o.preserve = 1 AND o.ranked = 1 AND o.id <> {s}.id AND NOT {RelaxPlay("o")}"
         + $" AND (COALESCE(o.pp, 0) > COALESCE({s}.pp, 0) OR (COALESCE(o.pp, 0) = COALESCE({s}.pp, 0)"
         + $" AND (o.total_score > {s}.total_score OR (o.total_score = {s}.total_score AND o.id < {s}.id)))) LIMIT 1) ob ON TRUE";
 
@@ -150,7 +150,7 @@ internal sealed class Sql
         + $" CAST(COALESCE(t.CountGeki, IF(s.ruleset_id = 3, {Stat("s", "perfect")}, 0)) AS SIGNED) AS ngeki,"
         + $" CAST(COALESCE(t.CountKatu, CASE s.ruleset_id WHEN 2 THEN {Stat("s", "small_tick_miss")} WHEN 3 THEN {Stat("s", "good")} ELSE 0 END) AS SIGNED) AS nkatu,"
         + " IF(s.passed = 1, s.`rank`, 'F') AS grade,"
-        + " CAST(CASE WHEN s.passed = 0 THEN 0 WHEN ob.better IS NULL THEN 2 ELSE 1 END AS SIGNED) AS status,"
+        + " CAST(CASE WHEN s.passed = 0 THEN 0 WHEN s.ranked = 1 AND ob.better IS NULL THEN 2 ELSE 1 END AS SIGNED) AS status,"
         + " s.ruleset_id AS mode,"
         + " s.ended_at AS play_time,"
         + " CAST(COALESCE(TIMESTAMPDIFF(MICROSECOND, s.started_at, s.ended_at) DIV 1000, 0) AS SIGNED) AS time_elapsed,"
@@ -159,11 +159,13 @@ internal sealed class Sql
         + " IF(s.legacy_score_id IS NULL, 'lazer', 'stable') AS replay_source,"
         + " CAST(COALESCE(s.legacy_score_id, s.id) AS SIGNED) AS replay_key"
         + $" FROM {O}.scores s"
-        + $" JOIN {O}.osu_beatmaps b ON b.beatmap_id = s.beatmap_id"
+        + $" JOIN {O}.osu_beatmaps b ON b.beatmap_id = s.beatmap_id AND b.deleted_at IS NULL"
         + $" LEFT JOIN {T}.beatmaps tb ON tb.Id = b.beatmap_id"
         + $" LEFT JOIN {T}.scores t ON t.Id = s.legacy_score_id"
         + BetterPlay("s")
-        + $" WHERE NOT {RelaxPlay("s")}";
+        + $" WHERE s.preserve = 1 AND (t.Id IS NULL OR (t.HeldAt IS NULL AND NOT t.OffBoard))"
+        + $" AND NOT EXISTS (SELECT 1 FROM {O}.tomyum_held_scores hs WHERE hs.score_id = s.id AND hs.status = 'held')"
+        + $" AND NOT {RelaxPlay("s")}";
 
     /// <summary>
     /// Relax/Autopilot scores in the same shape, from TomYum's table (stable plays and the lazer RX/AP
@@ -186,10 +188,10 @@ internal sealed class Sql
         + " IF(t.FromLazer, 'lazer', 'stable') AS replay_source,"
         + " CAST(IF(t.FromLazer, COALESCE(t.OsuWebScoreId, 0), t.Id) AS SIGNED) AS replay_key"
         + $" FROM {T}.scores t"
-        + $" JOIN {O}.osu_beatmaps b ON b.beatmap_id = t.BeatmapId"
+        + $" JOIN {O}.osu_beatmaps b ON b.beatmap_id = t.BeatmapId AND b.deleted_at IS NULL"
         + $" LEFT JOIN {T}.beatmaps tb ON tb.Id = b.beatmap_id"
         + $" LEFT JOIN {O}.scores w ON t.FromLazer AND w.id = t.OsuWebScoreId"
-        + " WHERE t.Mode >= 4";
+        + " WHERE t.Mode >= 4 AND t.HeldAt IS NULL AND NOT t.OffBoard";
 
     /// <summary>The score source for <paramref name="mode"/>.</summary>
     public string ScoresFor(long mode) => GameModes.IsVanilla(mode) ? VanillaScores : ModeScores;

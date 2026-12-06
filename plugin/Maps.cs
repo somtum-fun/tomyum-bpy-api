@@ -269,8 +269,13 @@ internal static class Maps
         var selectExtra = string.Empty;
         if (q.Length > 0)
         {
+            if (q.Length > 128)
+                q = q[..128];
+            var escaped = q.Replace("\\", "\\\\", StringComparison.Ordinal)
+                .Replace("%", "\\%", StringComparison.Ordinal)
+                .Replace("_", "\\_", StringComparison.Ordinal);
             where.Add("(bs.artist LIKE @q OR bs.title LIKE @q OR bs.creator LIKE @q OR b.version LIKE @q)");
-            parameters["@q"] = "%" + q + "%";
+            parameters["@q"] = "%" + escaped + "%";
             if (sort == "relevance")
                 selectExtra = ", SUM(CASE WHEN bs.title LIKE @q THEN 3 WHEN bs.artist LIKE @q THEN 2 ELSE 1 END) AS relevance";
         }
