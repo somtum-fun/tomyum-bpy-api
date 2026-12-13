@@ -1,15 +1,17 @@
 # tomyum-bpy-api
 
-A [TomYum](https://github.com/osu-somtum/TomYum) plugin that serves **bancho.py's public v1 API** (from
-bancho.py's `app/api/v1/api.py`, the somtum.fun fork) on top of TomYum's data, so tools and bots written
-for bancho.py keep working against a TomYum server. bancho.py's own extras (its API-key and session
-endpoints, matches, mappools and the Discord bot's actions) aren't part of it.
+A [TomYum](https://github.com/osu-somtum/TomYum) plugin that serves **bancho.py's public v1 and read-only v2 APIs**
+(from bancho.py's `app/api/v1/api.py` and `app/api/v2/*`) on top of TomYum's data, so tools, server lists and bots
+written for bancho.py keep working against a TomYum server. bancho.py's write, session, account-creation and internal
+bot/match endpoints aren't part of it.
 
-- Same paths, parameters, JSON shapes and errors as bancho.py, including FastAPI's `422 {"detail": [...]}`
-  for parameters that don't validate, `404 {"detail": "Not Found"}` for unknown paths and `405` for a
-  known path with the wrong method.
-- Served on bancho.py's own host, `https://api.<domain>/v1/...`, and on the website's host,
-  `https://osu.<domain>/bpy-api/v1/...`.
+- Same paths, parameters, JSON shapes and errors as bancho.py (`{"status": "success", ...}` in v1;
+  `{"status": "success", "data": ..., "meta": {...}}` and `{"status": "error", "error": "..."}` in v2), including
+  FastAPI's `422 {"detail": [...]}` for parameters that don't validate, `404 {"detail": "Not Found"}` for unknown
+  paths and `405` for a known path with the wrong method.
+- Served on bancho.py's own host, `https://api.<domain>/v1/...` and `https://api.<domain>/v2/...`, and on the
+  website's host, `https://osu.<domain>/bpy-api/v1/...` and `https://osu.<domain>/bpy-api/v2/...` (never touching
+  osu!'s own `https://osu.<domain>/api/v2/...`).
 - Read-only: every query is a `SELECT`. Nothing is ever written.
 - A **loose-source** plugin (a folder with `plugin.json` and `.cs` files that TomYum compiles at start-up).
   It references only `TomYum.Plugins.Abstractions`.
@@ -89,6 +91,27 @@ there finds the same play. A bare TomYum id is read as a vanilla score id.
 | `GET /get_total_scores` | The website's scores plus TomYum's stable Relax/Autopilot plays. |
 | `GET /get_rank_one_history` | |
 
+### Read-only v2 endpoints (`/v2/...` and `/bpy-api/v2/...`)
+
+| Endpoint | Notes |
+|---|---|
+| `GET /v2/server/stats` | `online_players` and `total_players`. |
+| `GET /v2/clans`, `GET /v2/clans/{clan_id}` | Paginated website teams (`page`, `page_size`, `meta.total`) and single clan lookup. |
+| `GET /v2/maps`, `GET /v2/maps/{map_id}` | Paginated beatmaps (`set_id`, `server`, `status`, `artist`, `creator`, `filename`, `mode`, `frozen`, `page`, `page_size`, `meta.total`) and single map lookup. |
+| `GET /v2/maps/{map_id}/rating` | Average player rating and vote count for the map's set. |
+| `GET /v2/maps/{map_id}/scores` | `scope` = `best` or `recent`, `mode`, `limit`. |
+| `GET /v2/scores`, `GET /v2/scores/{score_id}` | Paginated scores across vanilla and Relax/Autopilot (`map_md5`, `mods`, `status`, `mode`, `user_id`, `page`, `page_size`, `meta.total`) and single score with beatmap + player. |
+| `GET /v2/scores/{score_id}/replay` | Full `.osr` replay (`application/x-osu-replay`). |
+| `GET /v2/players`, `GET /v2/players/search`, `GET /v2/players/{player_id_or_name}` | Public visible player profiles (`priv`, `country`, `clan_id`, `clan_priv`, `preferred_mode`, `play_style`, `page`, `page_size`, `meta.total`), search (`q`), and lookup by id or username (`key` = `id` or `username`). |
+| `GET /v2/players/{player_id}/status` | Live presence for an online player (`404` when offline, matching bancho.py v2). |
+| `GET /v2/players/{player_id}/stats`, `GET /v2/players/{player_id}/stats/{mode}` | All modes' stats or one mode's stats (`rank` / `country_rank` are `null` when unranked). |
+| `GET /v2/players/{player_id}/scores` | `scope` = `best` or `recent`, `mode`, `limit`, `include_loved`, `include_failed`. |
+| `GET /v2/players/{player_id}/most_played` | Most-played beatmaps in `mode`. |
+| `GET /v2/players/{player_id}/favourites` | Favourite beatmapset ids. |
+| `GET /v2/leaderboards/{mode}` | Mode rankings (`sort` = `pp`, `rscore`, `tscore`, `acc`, `plays`, `playtime`; `country`, `page`, `page_size`). |
+
+Write, session, account-creation and private-relationship routes (`/v2/accounts`, `/v2/sessions`, `/v2/players/{id}/friends`, profile/password/avatar mutations) are omitted and return `404` or `405`.
+
 ## Configuration
 
 Settings go under `Plugins:tomyum.bpy-api` (all optional):
@@ -102,13 +125,15 @@ plugins:
     tomyumDatabase: "tomyum"      # TomYum's database
     apiSubdomain: "api"           # bancho.py's host: api.<domain> ("" = every host)
     apiPrefix: "/v1"
-    websiteSubdomain: "osu"       # also on osu.<domain>/bpy-api/v1 ("" = every host)
+    apiV2Prefix: "/v2"            # "" turns v2 off on api.<domain>
+    websiteSubdomain: "osu"       # also on osu.<domain>/bpy-api/{v1,v2} ("" = every host)
     websitePrefix: "/bpy-api/v1"  # "" turns this one off
+    websiteV2Prefix: "/bpy-api/v2" # "" turns this one off
     modeScoreIdOffset: 10000000000
     replaysPath: "data/replays"   # TomYum's Replays:Path (stable replays)
     lazerReplaysPath: "/app/lazer-replays"  # TomYum's Circleguard:LazerReplaysPath (lazer replays)
     domain: ""                    # for links to uploaded sets' covers; "" = the request's host without its first label
-    version: "1.0.0+tomyum-bpy-api"   # what /statistics reports
+    version: "1.1.0+tomyum-bpy-api"   # what /statistics reports
     searchLimit: 1000
     inactiveDays: 0               # the rankings' inactivity rule, as TomYum's Ranking:InactiveDays (0 = off)
 ```

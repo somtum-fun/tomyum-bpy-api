@@ -31,6 +31,23 @@ internal static class Respond
         return Json(result);
     }
 
+    /// <summary>bancho.py's v2 success envelope: <c>{"status": "success", "data": ..., "meta": {...}}</c>.</summary>
+    public static PluginHttpResponse V2Success(object? data, JObj? meta = null) =>
+        Json(new JObj
+        {
+            { "status", "success" },
+            { "data", data },
+            { "meta", meta ?? new JObj() },
+        });
+
+    /// <summary>bancho.py's v2 failure envelope: <c>{"status": "error", "error": "..."}</c>.</summary>
+    public static PluginHttpResponse V2Failure(int statusCode, string message) =>
+        Json(new JObj
+        {
+            { "status", "error" },
+            { "error", message },
+        }, statusCode);
+
     /// <summary>FastAPI's answer to a path it doesn't have.</summary>
     public static PluginHttpResponse NotFound() => Json(new JObj { { "detail", "Not Found" } }, 404);
 
@@ -106,6 +123,81 @@ internal sealed class QueryArgs
         return Int(name, null, ge, le) ?? 0;
     }
 
+    /// <summary>A required string.</summary>
+    public string RequiredStr(string name, int? minLength = null, int? maxLength = null, Regex? pattern = null)
+    {
+        if (!_query.ContainsKey(name))
+        {
+            Missing(name);
+            return string.Empty;
+        }
+
+        return Str(name, null, minLength, maxLength, pattern) ?? string.Empty;
+    }
+
+    /// <summary>An integer captured from the URL path.</summary>
+    public long PathInt(IReadOnlyDictionary<string, string> routeValues, string name)
+    {
+        if (!routeValues.TryGetValue(name, out var raw))
+        {
+            Missing(name, "path");
+            return 0;
+        }
+
+        if (!long.TryParse(raw.Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var value))
+        {
+            Error("int_parsing", name, "Input should be a valid integer, unable to parse string as an integer", raw, location: "path");
+            return 0;
+        }
+
+        return value;
+    }
+
+    /// <summary>bancho.py v2's <c>GameModeParam</c> (0-3 vanilla, 4-6 relax, 8 autopilot) in the query string.</summary>
+    public long GameMode(string name, long fallback = 0)
+    {
+        if (!_query.TryGetValue(name, out var raw))
+            return fallback;
+
+        if (!long.TryParse(raw.Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var value))
+        {
+            Error("int_parsing", name, "Input should be a valid integer, unable to parse string as an integer", raw);
+            return fallback;
+        }
+
+        if (Array.IndexOf(GameModes.Stats, (int)value) < 0 || value < 0 || value > 8)
+        {
+            Error("value_error", name, "Value error, invalid gamemode; valid values are 0, 1, 2, 3, 4, 5, 6, 8", raw);
+            return fallback;
+        }
+
+        return value;
+    }
+
+    /// <summary>bancho.py v2's <c>GameModeParam</c> in the URL path.</summary>
+    public long PathGameMode(IReadOnlyDictionary<string, string> routeValues, string name)
+    {
+        if (!routeValues.TryGetValue(name, out var raw))
+        {
+            Missing(name, "path");
+            return 0;
+        }
+
+        if (!long.TryParse(raw.Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var value))
+        {
+            Error("int_parsing", name, "Input should be a valid integer, unable to parse string as an integer", raw, location: "path");
+            return 0;
+        }
+
+        if (Array.IndexOf(GameModes.Stats, (int)value) < 0 || value < 0 || value > 8)
+        {
+            Error("value_error", name, "Value error, invalid gamemode; valid values are 0, 1, 2, 3, 4, 5, 6, 8", raw, location: "path");
+            return 0;
+        }
+
+        return value;
+    }
+
     /// <summary>An optional string with FastAPI's length and pattern checks.</summary>
     public string? Str(string name, string? fallback = null, int? minLength = null, int? maxLength = null, Regex? pattern = null)
     {
@@ -171,12 +263,12 @@ internal sealed class QueryArgs
         return null;
     }
 
-    private void Missing(string name) =>
-        _errors.Add(new JObj { { "type", "missing" }, { "loc", new object[] { "query", name } }, { "msg", "Field required" }, { "input", null } });
+    private void Missing(string name, string location = "query") =>
+        _errors.Add(new JObj { { "type", "missing" }, { "loc", new object[] { location, name } }, { "msg", "Field required" }, { "input", null } });
 
-    private void Error(string type, string name, string message, string input, JObj? context = null)
+    private void Error(string type, string name, string message, string input, JObj? context = null, string location = "query")
     {
-        var error = new JObj { { "type", type }, { "loc", new object[] { "query", name } }, { "msg", message }, { "input", input } };
+        var error = new JObj { { "type", type }, { "loc", new object[] { location, name } }, { "msg", message }, { "input", input } };
         if (context is not null)
             error.Add("ctx", context);
         _errors.Add(error);

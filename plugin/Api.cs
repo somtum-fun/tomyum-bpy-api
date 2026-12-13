@@ -34,19 +34,25 @@ internal sealed class ApiOptions
     public string LazerReplaysPath { get; set; } = "/app/lazer-replays";
 
     /// <summary>What /statistics reports as the server version.</summary>
-    public string Version { get; set; } = "1.0.0+tomyum-bpy-api";
+    public string Version { get; set; } = "1.1.0+tomyum-bpy-api";
 
     /// <summary>bancho.py's own host: <c>api.&lt;domain&gt;</c>. Empty: every host.</summary>
     public string ApiSubdomain { get; set; } = "api";
 
-    /// <summary>The API's path there (bancho.py's).</summary>
+    /// <summary>The v1 API's path there (bancho.py's).</summary>
     public string ApiPrefix { get; set; } = "/v1";
+
+    /// <summary>The v2 API's path there (bancho.py's); empty turns v2 off there.</summary>
+    public string ApiV2Prefix { get; set; } = "/v2";
 
     /// <summary>The second home of the API, on the website's host. Empty subdomain: every host.</summary>
     public string WebsiteSubdomain { get; set; } = "osu";
 
-    /// <summary>Its path there; empty turns it off.</summary>
+    /// <summary>The v1 API's path there; empty turns it off.</summary>
     public string WebsitePrefix { get; set; } = "/bpy-api/v1";
+
+    /// <summary>The v2 API's path there; empty turns it off.</summary>
+    public string WebsiteV2Prefix { get; set; } = "/bpy-api/v2";
 
     /// <summary>The deepest page any list goes to: past it, a page costs a scan of most of a table.</summary>
     public const long MaxOffset = 10_000;

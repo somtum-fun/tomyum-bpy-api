@@ -210,7 +210,7 @@ internal static class Scores
     /// play's website id finds TomYum's row for it), or TomYum's Relax/Autopilot id plus the offset
     /// (this API's, or the website's <see cref="WebsiteModeScoreIdOffset"/>).
     /// </summary>
-    private static async Task<Row?> FindAsync(Api api, long id, CancellationToken cancellationToken, string extraColumns = "", string extraJoins = "")
+    internal static async Task<Row?> FindAsync(Api api, long id, CancellationToken cancellationToken, string extraColumns = "", string extraJoins = "")
     {
         var sql = api.Sql;
         var parameters = new Dictionary<string, object?>();

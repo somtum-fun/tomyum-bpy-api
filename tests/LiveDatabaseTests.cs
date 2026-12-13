@@ -275,6 +275,96 @@ public sealed class LiveDatabaseTests
                 File.WriteAllBytes(Path.Combine(directory, $"replay-{id}.osr"), osr);
         }
     }
+
+    [LiveFact]
+    public async Task V2_endpoints_answer_with_bancho_py_v2_shapes()
+    {
+        var context = await StartAsync();
+
+        var server = await GetJsonAsync(context, "/v2/server/stats");
+        Assert.Equal("success", server.GetProperty("status").GetString());
+        HasKeys(server.GetProperty("data"), "online_players", "total_players");
+
+        var clans = await GetJsonAsync(context, "/v2/clans?page=1&page_size=2");
+        HasKeys(clans.GetProperty("meta"), "total", "page", "page_size");
+        if (clans.GetProperty("data").GetArrayLength() > 0)
+        {
+            var firstClan = clans.GetProperty("data")[0];
+            HasKeys(firstClan, "id", "name", "tag", "owner", "created_at");
+            var oneClan = await GetJsonAsync(context, $"/v2/clans/{firstClan.GetProperty("id").GetInt64()}");
+            HasKeys(oneClan.GetProperty("data"), "id", "name", "tag", "owner", "created_at");
+        }
+
+        await GetJsonAsync(context, "/v2/clans/99999999", 404);
+
+        var maps = await GetJsonAsync(context, "/v2/maps?page=1&page_size=2");
+        HasKeys(maps.GetProperty("meta"), "total", "page", "page_size");
+        Assert.True(maps.GetProperty("meta").GetProperty("total").GetInt64() > 0);
+        var firstMap = maps.GetProperty("data")[0];
+        HasKeys(firstMap,
+            "id", "server", "set_id", "status", "md5", "artist", "title", "version", "creator", "filename",
+            "last_update", "total_length", "max_combo", "frozen", "plays", "passes", "mode", "bpm", "cs", "ar", "od", "hp", "diff");
+        var mapId = firstMap.GetProperty("id").GetInt64();
+
+        var mapDetail = await GetJsonAsync(context, $"/v2/maps/{mapId}");
+        Assert.Equal(mapId, mapDetail.GetProperty("data").GetProperty("id").GetInt64());
+
+        var mapRating = await GetJsonAsync(context, $"/v2/maps/{mapId}/rating");
+        HasKeys(mapRating.GetProperty("data"), "average", "count");
+
+        var mapScores = await GetJsonAsync(context, $"/v2/maps/{mapId}/scores?scope=best&mode=0&limit=5");
+        HasKeys(mapScores.GetProperty("meta"), "total", "scope", "mode");
+
+        var scores = await GetJsonAsync(context, "/v2/scores?page=1&page_size=2");
+        HasKeys(scores.GetProperty("meta"), "total", "page", "page_size");
+        Assert.True(scores.GetProperty("meta").GetProperty("total").GetInt64() > 0);
+        if (scores.GetProperty("data").GetArrayLength() > 0)
+        {
+            var firstScore = scores.GetProperty("data")[0];
+            HasKeys(firstScore,
+                "id", "map_md5", "userid", "score", "pp", "acc", "max_combo", "mods",
+                "n300", "n100", "n50", "nmiss", "ngeki", "nkatu", "grade", "status", "mode",
+                "play_time", "time_elapsed", "perfect");
+            var scoreDetail = await GetJsonAsync(context, $"/v2/scores/{firstScore.GetProperty("id").GetInt64()}");
+            HasKeys(scoreDetail.GetProperty("data"),
+                "id", "map_md5", "userid", "score", "pp", "acc", "max_combo", "mods",
+                "n300", "n100", "n50", "nmiss", "ngeki", "nkatu", "grade", "status", "mode",
+                "play_time", "time_elapsed", "perfect", "beatmap", "player");
+        }
+
+        var players = await GetJsonAsync(context, "/v2/players?page=1&page_size=2");
+        HasKeys(players.GetProperty("meta"), "total", "page", "page_size");
+        Assert.True(players.GetProperty("meta").GetProperty("total").GetInt64() > 0);
+        var firstPlayer = players.GetProperty("data")[0];
+        HasKeys(firstPlayer,
+            "id", "name", "safe_name", "priv", "country", "silence_end", "donor_end", "creation_time", "latest_activity",
+            "clan_id", "clan_priv", "preferred_mode", "play_style", "custom_badge_name", "custom_badge_icon", "userpage_content");
+        var playerId = firstPlayer.GetProperty("id").GetInt64();
+        var playerName = firstPlayer.GetProperty("name").GetString()!;
+
+        await GetJsonAsync(context, $"/v2/players/{playerId}");
+        await GetJsonAsync(context, $"/v2/players/{Uri.EscapeDataString(playerName)}?key=username");
+        await GetJsonAsync(context, $"/v2/players/search?q={Uri.EscapeDataString(playerName[..Math.Min(3, playerName.Length)])}");
+        await GetJsonAsync(context, $"/v2/players/{playerId}/stats");
+        var modeStats = await GetJsonAsync(context, $"/v2/players/{playerId}/stats/0");
+        HasKeys(modeStats.GetProperty("data"),
+            "id", "mode", "tscore", "rscore", "pp", "plays", "playtime", "acc", "max_combo", "total_hits", "replay_views",
+            "xh_count", "x_count", "sh_count", "s_count", "a_count", "rank", "country_rank");
+        await GetJsonAsync(context, $"/v2/players/{playerId}/stats/7", 404);
+        await GetJsonAsync(context, $"/v2/players/{playerId}/scores?scope=best&mode=0&limit=5");
+        await GetJsonAsync(context, $"/v2/players/{playerId}/most_played?mode=0&limit=5");
+        await GetJsonAsync(context, $"/v2/players/{playerId}/favourites");
+
+        var lb = await GetJsonAsync(context, "/v2/leaderboards/0?page=1&page_size=2");
+        HasKeys(lb.GetProperty("meta"), "page", "page_size");
+        if (lb.GetProperty("data").GetArrayLength() > 0)
+        {
+            HasKeys(lb.GetProperty("data")[0],
+                "rank", "player_id", "name", "country", "clan_id", "clan_name", "clan_tag",
+                "tscore", "rscore", "pp", "acc", "plays", "playtime", "max_combo",
+                "xh_count", "x_count", "sh_count", "s_count", "a_count");
+        }
+    }
 }
 
 public sealed class LiveExplainTests

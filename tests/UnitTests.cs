@@ -402,4 +402,98 @@ public sealed class PluginTests
         context.Online.Counts = new HostOnlineCounts(1, 0, null, 0);
         Assert.Equal(1, await api.OnlineCountAsync(default));
     }
+
+    [Fact]
+    public async Task Every_v2_route_is_served_on_both_hosts_without_touching_osu_api_v2()
+    {
+        var (_, context) = await StartAsync();
+        foreach (var (method, pattern, _) in BpyApiPlugin.V2Routes)
+        {
+            var samplePath = pattern
+                .Replace("{clan_id}", "1", StringComparison.Ordinal)
+                .Replace("{map_id}", "75", StringComparison.Ordinal)
+                .Replace("{score_id}", "52", StringComparison.Ordinal)
+                .Replace("{player_id_or_name}", "5", StringComparison.Ordinal)
+                .Replace("{player_id}", "5", StringComparison.Ordinal)
+                .Replace("{mode}", "0", StringComparison.Ordinal);
+            var query = samplePath == "players/search" ? "?q=sky" : string.Empty;
+
+            Assert.NotNull(await context.Routes.SendAsync(method, "api.blueskychan.dev", "/v2/" + samplePath + query));
+            Assert.NotNull(await context.Routes.SendAsync(method, "osu.blueskychan.dev", "/bpy-api/v2/" + samplePath + query));
+            Assert.Null(await context.Routes.SendAsync(method, "c.blueskychan.dev", "/v2/" + samplePath + query));
+            Assert.Null(await context.Routes.SendAsync(method, "osu.blueskychan.dev", "/v2/" + samplePath + query));
+            Assert.Null(await context.Routes.SendAsync(method, "osu.blueskychan.dev", "/api/v2/" + samplePath + query));
+        }
+    }
+
+    [Fact]
+    public async Task V2_is_strictly_read_only_and_validates_like_fastapi()
+    {
+        var (_, context) = await StartAsync();
+
+        // Known read-only routes reject write methods with 405.
+        foreach (var (method, path) in new[]
+                 {
+                     ("POST", "/v2/clans"),
+                     ("PATCH", "/v2/players/5"),
+                     ("DELETE", "/v2/scores/52"),
+                     ("PUT", "/v2/maps/75"),
+                 })
+        {
+            var response = await context.Routes.SendAsync(method, "api.blueskychan.dev", path);
+            Assert.Equal((405, "{\"detail\":\"Method Not Allowed\"}"), (response!.StatusCode, Body(response)));
+        }
+
+        // Write, session, account and private-relationship endpoints are omitted (404).
+        foreach (var (method, path) in new[]
+                 {
+                     ("POST", "/v2/accounts"),
+                     ("POST", "/v2/sessions"),
+                     ("DELETE", "/v2/sessions"),
+                     ("GET", "/v2/players/5/friends"),
+                     ("PUT", "/v2/players/5/friends/2"),
+                     ("DELETE", "/v2/players/5/friends/2"),
+                     ("PUT", "/v2/players/5/favourites/780651"),
+                     ("DELETE", "/v2/players/5/favourites/780651"),
+                     ("PUT", "/v2/players/5/avatar"),
+                     ("PUT", "/v2/players/5/password"),
+                 })
+        {
+            var response = await context.Routes.SendAsync(method, "api.blueskychan.dev", path);
+            Assert.Equal((404, "{\"detail\":\"Not Found\"}"), (response!.StatusCode, Body(response)));
+        }
+
+        // Path and GameModeParam validation emit FastAPI 422 before hitting the database.
+        var badClan = await context.Routes.SendAsync("GET", "api.blueskychan.dev", "/v2/clans/abc");
+        Assert.Equal(422, badClan!.StatusCode);
+        using (var doc = JsonDocument.Parse(badClan.Body.ToArray()))
+        {
+            var err = doc.RootElement.GetProperty("detail")[0];
+            Assert.Equal("int_parsing", err.GetProperty("type").GetString());
+            Assert.Equal("path", err.GetProperty("loc")[0].GetString());
+            Assert.Equal("clan_id", err.GetProperty("loc")[1].GetString());
+        }
+
+        var badMode = await context.Routes.SendAsync("GET", "api.blueskychan.dev", "/v2/leaderboards/7");
+        Assert.Equal(422, badMode!.StatusCode);
+        using (var doc = JsonDocument.Parse(badMode.Body.ToArray()))
+        {
+            var err = doc.RootElement.GetProperty("detail")[0];
+            Assert.Equal("value_error", err.GetProperty("type").GetString());
+            Assert.Equal("path", err.GetProperty("loc")[0].GetString());
+            Assert.Equal("mode", err.GetProperty("loc")[1].GetString());
+        }
+
+        var shortSearch = await context.Routes.SendAsync("GET", "api.blueskychan.dev", "/v2/players/search?q=a");
+        Assert.Equal(422, shortSearch!.StatusCode);
+
+        // Without database access, valid v2 requests answer 503 with v2's {"status":"error","error":"..."} envelope.
+        var noDb = await context.Routes.SendAsync("GET", "api.blueskychan.dev", "/v2/clans?page=1&page_size=2");
+        Assert.Equal(503, noDb!.StatusCode);
+        using (var doc = JsonDocument.Parse(noDb.Body.ToArray()))
+        {
+            Assert.Equal("error", doc.RootElement.GetProperty("status").GetString());
+            Assert.Contains("Plugins:Trusted", doc.RootElement.GetProperty("error").GetString(), StringComparison.Ordinal);
+        }
+    }
 }
