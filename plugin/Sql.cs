@@ -150,7 +150,7 @@ internal sealed class Sql
         + $" CAST(COALESCE(t.CountGeki, IF(s.ruleset_id = 3, {Stat("s", "perfect")}, 0)) AS SIGNED) AS ngeki,"
         + $" CAST(COALESCE(t.CountKatu, CASE s.ruleset_id WHEN 2 THEN {Stat("s", "small_tick_miss")} WHEN 3 THEN {Stat("s", "good")} ELSE 0 END) AS SIGNED) AS nkatu,"
         + " IF(s.passed = 1, s.`rank`, 'F') AS grade,"
-        + " CAST(CASE WHEN s.passed = 0 THEN 0 WHEN s.ranked = 1 AND ob.better IS NULL THEN 2 ELSE 1 END AS SIGNED) AS status,"
+        + " CAST(CASE WHEN s.passed = 0 THEN 0 WHEN s.preserve = 1 AND s.ranked = 1 AND ob.better IS NULL THEN 2 ELSE 1 END AS SIGNED) AS status,"
         + " s.ruleset_id AS mode,"
         + " s.ended_at AS play_time,"
         + " CAST(COALESCE(TIMESTAMPDIFF(MICROSECOND, s.started_at, s.ended_at) DIV 1000, 0) AS SIGNED) AS time_elapsed,"
@@ -163,7 +163,7 @@ internal sealed class Sql
         + $" LEFT JOIN {T}.beatmaps tb ON tb.Id = b.beatmap_id"
         + $" LEFT JOIN {T}.scores t ON t.Id = s.legacy_score_id"
         + BetterPlay("s")
-        + $" WHERE s.preserve = 1 AND (t.Id IS NULL OR (t.HeldAt IS NULL AND NOT t.OffBoard))"
+        + $" WHERE (s.preserve = 1 OR s.passed = 0) AND (t.Id IS NULL OR (t.HeldAt IS NULL AND NOT t.OffBoard))"
         + $" AND NOT EXISTS (SELECT 1 FROM {O}.tomyum_held_scores hs WHERE hs.score_id = s.id AND hs.status = 'held')"
         + $" AND NOT {RelaxPlay("s")}";
 

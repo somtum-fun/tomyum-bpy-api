@@ -495,7 +495,7 @@ internal static class V2
         var parameters = new Dictionary<string, object?>();
         var vanillaWhere = new List<string>
         {
-            "s.preserve = 1",
+            "(s.preserve = 1 OR s.passed = 0)",
             "(t.Id IS NULL OR (t.HeldAt IS NULL AND NOT t.OffBoard))",
             $"NOT EXISTS (SELECT 1 FROM {sql.O}.tomyum_held_scores hs WHERE hs.score_id = s.id AND hs.status = 'held')",
             $"NOT {Sql.RelaxPlay("s")}",
