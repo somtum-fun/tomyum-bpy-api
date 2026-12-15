@@ -34,7 +34,7 @@ internal sealed class ApiOptions
     public string LazerReplaysPath { get; set; } = "/app/lazer-replays";
 
     /// <summary>What /statistics reports as the server version.</summary>
-    public string Version { get; set; } = "1.1.0+tomyum-bpy-api";
+    public string Version { get; set; } = "1.1.1+tomyum-bpy-api";
 
     /// <summary>bancho.py's own host: <c>api.&lt;domain&gt;</c>. Empty: every host.</summary>
     public string ApiSubdomain { get; set; } = "api";

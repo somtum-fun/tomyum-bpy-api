@@ -133,7 +133,7 @@ plugins:
     replaysPath: "data/replays"   # TomYum's Replays:Path (stable replays)
     lazerReplaysPath: "/app/lazer-replays"  # TomYum's Circleguard:LazerReplaysPath (lazer replays)
     domain: ""                    # for links to uploaded sets' covers; "" = the request's host without its first label
-    version: "1.1.0+tomyum-bpy-api"   # what /statistics reports
+    version: "1.1.1+tomyum-bpy-api"   # what /statistics reports
     searchLimit: 1000
     inactiveDays: 0               # the rankings' inactivity rule, as TomYum's Ranking:InactiveDays (0 = off)
 ```

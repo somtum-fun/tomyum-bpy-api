@@ -31,7 +31,7 @@ public sealed class BpyApiPlugin : IPlugin
     public PluginManifest Manifest { get; } = new(
         Id: Id,
         Name: "bancho.py API (v1 & v2)",
-        Version: "1.1.0",
+        Version: "1.1.1",
         Authors: "Phapoom Saksri",
         Description: "bancho.py's public v1 and read-only v2 APIs on api.<domain>/{v1,v2} and osu.<domain>/bpy-api/{v1,v2}, over TomYum's data.");
 
