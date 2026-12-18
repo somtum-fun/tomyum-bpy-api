@@ -274,7 +274,7 @@ public sealed class SmallRulesTests
             var sql = new Sql("osu", "tomyum", 1) { HasAccountFlags = flags };
             var priv = sql.Priv("u");
             Assert.Equal(priv.Count(c => c == '('), priv.Count(c => c == ')'));
-            Assert.Equal(flags, priv.Contains("tomyum_account_flags", StringComparison.Ordinal));
+            Assert.DoesNotContain("tomyum_account_flags", priv, StringComparison.Ordinal);
         }
     }
 }

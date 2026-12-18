@@ -248,8 +248,8 @@ internal static class Maps
 
         if (artist.Length > 0)
         {
-            where.Add("bs.artist LIKE @artist");
-            parameters["@artist"] = "%" + artist + "%";
+            where.Add("bs.artist LIKE @artist ESCAPE '\\\\'");
+            parameters["@artist"] = "%" + Sql.EscapeLike(artist) + "%";
         }
 
         if (somtumOnly)

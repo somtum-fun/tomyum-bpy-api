@@ -92,14 +92,15 @@ internal sealed class Sql
             + $" | (CASE WHEN {u}.osu_subscriber = 1 THEN {Privileges.Supporter} ELSE 0 END)"
             + $" | COALESCE((SELECT BIT_OR(CASE pg.identifier{groups} ELSE 0 END) FROM {O}.phpbb_user_group pug"
             + $" JOIN {O}.phpbb_groups pg ON pg.group_id = pug.group_id WHERE pug.user_id = {u}.user_id AND pug.user_pending = 0), 0)";
-        if (HasAccountFlags)
-        {
-            priv += $" | (CASE WHEN EXISTS (SELECT 1 FROM {O}.tomyum_account_flags af WHERE af.user_id = {u}.user_id"
-                + $" AND af.whitelisted_at IS NOT NULL) THEN {Privileges.Whitelisted} ELSE 0 END)";
-        }
 
         return "CAST(" + priv + ") AS SIGNED)";
     }
+
+    /// <summary>Escapes SQL LIKE wildcards (\, %, _) for use with ESCAPE '\\'.</summary>
+    public static string EscapeLike(string value) =>
+        value.Replace("\\", "\\\\", StringComparison.Ordinal)
+             .Replace("%", "\\%", StringComparison.Ordinal)
+             .Replace("_", "\\_", StringComparison.Ordinal);
 
     /// <summary>1 when a website score was played with Relax or Autopilot (lazer's mods).</summary>
     public static string RelaxPlay(string s) =>

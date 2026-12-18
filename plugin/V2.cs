@@ -1146,7 +1146,7 @@ internal static class V2
             ? $"SELECT s.beatmap_id AS beatmap_id, COUNT(*) AS plays FROM {sql.O}.scores s"
               + $" WHERE s.user_id = @user AND s.ruleset_id = @mode AND NOT {Sql.RelaxPlay("s")} GROUP BY s.beatmap_id"
             : $"SELECT t.BeatmapId AS beatmap_id, COUNT(*) AS plays FROM {sql.T}.scores t"
-              + " WHERE t.UserId = @user AND t.Mode = @mode GROUP BY t.BeatmapId";
+              + " WHERE t.UserId = @user AND t.Mode = @mode AND t.HeldAt IS NULL AND NOT t.OffBoard GROUP BY t.BeatmapId";
 
         var rows = await api.Db.QueryAsync(
             "SELECT CAST(b.beatmap_id AS SIGNED) AS id, CAST(b.beatmapset_id AS SIGNED) AS set_id, b.checksum AS md5,"

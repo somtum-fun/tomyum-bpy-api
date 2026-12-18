@@ -62,10 +62,10 @@ internal static class Players
         if (args.HasErrors)
             return args.ErrorResponse();
 
-        var parameters = new Dictionary<string, object?> { ["@name"] = search is null ? null : "%" + search + "%" };
+        var parameters = new Dictionary<string, object?> { ["@name"] = search is null ? null : "%" + Sql.EscapeLike(search) + "%" };
         var rows = await api.Db.QueryAsync(
             $"SELECT CAST(u.user_id AS SIGNED) AS id, u.username AS name FROM {api.Sql.O}.phpbb_users u"
-            + $" WHERE u.username LIKE COALESCE(@name, u.username) AND {Sql.Visible("u")}"
+            + $" WHERE ( @name IS NULL OR u.username LIKE @name ESCAPE '\\\\' ) AND {Sql.Visible("u")}"
             + $" ORDER BY u.user_id LIMIT {api.Options.SearchLimit.ToString(CultureInfo.InvariantCulture)}",
             parameters,
             cancellationToken).ConfigureAwait(false);
@@ -502,7 +502,7 @@ internal static class Players
             ? $"SELECT s.beatmap_id AS beatmap_id, COUNT(*) AS plays FROM {sql.O}.scores s"
               + $" WHERE s.user_id = @user AND s.ruleset_id = @mode AND NOT {Sql.RelaxPlay("s")} GROUP BY s.beatmap_id"
             : $"SELECT t.BeatmapId AS beatmap_id, COUNT(*) AS plays FROM {sql.T}.scores t"
-              + " WHERE t.UserId = @user AND t.Mode = @mode GROUP BY t.BeatmapId";
+              + " WHERE t.UserId = @user AND t.Mode = @mode AND t.HeldAt IS NULL AND NOT t.OffBoard GROUP BY t.BeatmapId";
         var rows = await api.Db.QueryAsync(
             $"SELECT b.checksum AS md5, CAST(b.beatmap_id AS SIGNED) AS id, CAST(b.beatmapset_id AS SIGNED) AS set_id,"
             + $" CAST({RankedStatus.Sql("tb", "b")} AS SIGNED) AS status, bs.artist AS artist, bs.title AS title, b.version AS version,"
